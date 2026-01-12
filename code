@@ -1,0 +1,123 @@
+#include <iostream>
+#include <sqlite3.h>
+
+using namespace std;
+
+class Database {
+protected:
+    sqlite3* db;
+    char* errMsg = 0;
+
+public:
+    Database() {
+        if (sqlite3_open("carrental.db", &db)) {
+            cout << "Database connection failed\n";
+        } else {
+            cout << "Database connected successfully\n";
+        }
+
+        createTable();
+        insertDefaultCars();
+    }
+
+    ~Database() {
+        sqlite3_close(db);
+    }
+
+    void createTable() {
+        const char* sql =
+            "CREATE TABLE IF NOT EXISTS cars ("
+            "id INTEGER PRIMARY KEY AUTOINCREMENT,"
+            "name TEXT,"
+            "price INTEGER,"
+            "available INTEGER);";
+
+        sqlite3_exec(db, sql, NULL, 0, &errMsg);
+    }
+
+    void insertDefaultCars() {
+        const char* sql =
+            "INSERT INTO cars (name, price, available) "
+            "SELECT 'Honda City', 3000, 1 "
+            "WHERE NOT EXISTS (SELECT 1 FROM cars);";
+
+        sqlite3_exec(db, sql, NULL, 0, &errMsg);
+    }
+};
+
+class CarRental : public Database {
+public:
+    static int callback(void* data, int argc, char** argv, char**) {
+        cout << argv[0] << "\t"
+             << argv[1] << "\t"
+             << argv[2] << "\t"
+             << (stoi(argv[3]) ? "Yes" : "No") << endl;
+        return 0;
+    }
+
+    void showCars() {
+        cout << "\nID\tName\t\tPrice\tAvailable\n";
+        cout << "-------------------------------------\n";
+
+        const char* sql = "SELECT * FROM cars;";
+        sqlite3_exec(db, sql, callback, 0, &errMsg);
+    }
+
+    void rentCar(int id) {
+        string sql =
+            "UPDATE cars SET available = 0 "
+            "WHERE id = " + to_string(id) + " AND available = 1;";
+
+        if (sqlite3_exec(db, sql.c_str(), NULL, 0, &errMsg) == SQLITE_OK)
+            cout << "Car rented successfully\n";
+        else
+            cout << "Car not available\n";
+    }
+
+    void returnCar(int id) {
+        string sql =
+            "UPDATE cars SET available = 1 "
+            "WHERE id = " + to_string(id) + ";";
+
+        sqlite3_exec(db, sql.c_str(), NULL, 0, &errMsg);
+        cout << "Car returned successfully\n";
+    }
+};
+
+int main() {
+    CarRental cr;
+    int choice, id;
+
+    do {
+        cout << "\n--- Car Rental System ---\n";
+        cout << "1. View Cars\n";
+        cout << "2. Rent Car\n";
+        cout << "3. Return Car\n";
+        cout << "4. Exit\n";
+        cout << "Enter choice: ";
+        cin >> choice;
+
+        switch (choice) {
+        case 1:
+            cr.showCars();
+            break;
+        case 2:
+            cout << "Enter Car ID: ";
+            cin >> id;
+            cr.rentCar(id);
+            break;
+        case 3:
+            cout << "Enter Car ID: ";
+            cin >> id;
+            cr.returnCar(id);
+            break;
+        case 4:
+            cout << "Thank you!\n";
+            break;
+        default:
+            cout << "Invalid choice\n";
+        }
+    } while (choice != 4);
+
+    return 0;
+}
